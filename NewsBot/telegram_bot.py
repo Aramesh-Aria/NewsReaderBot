@@ -3,7 +3,7 @@ import asyncio
 import httpx
 from NewsBot.news_fetcher import NewsFetcher
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, CallbackContext, ContextTypes, JobQueue, CallbackQueryHandler, MessageHandler, filters
+from telegram.ext import Application, CommandHandler, CallbackContext, ContextTypes, CallbackQueryHandler, MessageHandler, filters
 from NewsBot.db_helper import (
     create_user, update_user_activity, get_user_sources,
     get_enabled_sources_for_user,
@@ -12,8 +12,6 @@ from NewsBot.db_helper import (
     get_user, set_user_language, get_user_language, delete_user, toggle_user_source
 )
 from NewsBot.categories import TOPIC_CATEGORIES, SOURCE_CATEGORIES, get_all_topics, get_all_sources
-import pytz
-from datetime import datetime, timedelta
 import logging
 import time
 from math import ceil
@@ -28,7 +26,13 @@ class TelegramBot:
         self.api_key = api_key
         self.base_url = f"https://api.telegram.org/bot{self.token}"
         print("Starting Bot...")
-        self.app = Application.builder().token(token).build()
+        self.app = (
+            Application.builder()
+            .token(token)
+            .updater(None)
+            .job_queue(None)
+            .build()
+        )
 
         # Create NewsFetcher instance
         self.news_fetcher = NewsFetcher(api_key=self.api_key)
@@ -39,6 +43,8 @@ class TelegramBot:
         self._translate_timeout_seconds = float(os.getenv("TRANSLATE_TIMEOUT_SECONDS", "4"))
         self._translate_semaphore = asyncio.Semaphore(max(1, self._translate_concurrency))
         self._perf_log_enabled = os.getenv("PERF_LOG", "").strip() == "1"
+        self._initialized = False
+        self._last_processing_error = None
 
         # In-memory pagination cache for news messages (keyed by chat_id:message_id)
         self._news_pagination_cache = {}
@@ -68,14 +74,19 @@ class TelegramBot:
         # Error handler
         self.app.add_error_handler(self.error)
 
-        # Job queue for scheduled news (only if available)
-        try:
-            self.job_queue = self.app.job_queue
-            if self.job_queue:
-                self.schedule_news_updates()
-        except Exception as e:
-            print(f"Job queue not available: {e}")
-            self.job_queue = None
+    async def initialize(self):
+        """Initialize the Telegram application for webhook processing."""
+        await self.app.initialize()
+        self._initialized = True
+        await self.app.start()
+
+    async def shutdown(self):
+        """Stop and release resources owned by the Telegram application."""
+        if self.app.running:
+            await self.app.stop()
+        if self._initialized:
+            await self.app.shutdown()
+            self._initialized = False
 
     def _prune_news_pagination_cache(self):
         now = time.time()
@@ -307,32 +318,6 @@ class TelegramBot:
         ]]
         return InlineKeyboardMarkup(keyboard)
 
-    async def run_async(self):
-        print("polling...")
-        await self.app.run_polling(
-            poll_interval=3.0,
-            timeout=30,
-            drop_pending_updates=True,
-            allowed_updates=["message", "callback_query"]
-        )
-
-    def schedule_news_updates(self):
-        """Schedule news updates every 4 hours"""
-        if not self.job_queue:
-            return
-            
-        iran_time_zone = pytz.timezone('Asia/Tehran')
-        now = datetime.now(iran_time_zone)
-
-        # Schedule times: 8 AM, 12 PM, 4 PM, 8 PM, 12 AM, 4 AM IRST
-        times = [8, 12, 16, 20, 0, 4]
-        for hour in times:
-            scheduled_time = iran_time_zone.localize(datetime(now.year, now.month, now.day, hour, 0))
-            if scheduled_time < now:
-                scheduled_time += timedelta(days=1)
-
-            self.job_queue.run_once(self.send_scheduled_news, when=scheduled_time)
-
     async def start(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /start command"""
         try:
@@ -381,8 +366,7 @@ class TelegramBot:
                 "⚙️ می‌توانید موارد زیر را شخصی‌سازی کنید:\n"
                 "• موضوعات خبری (تکنولوژی، علم، سیاست و ...)\n"
                 "• منابع خبری (CNN، BBC، TechCrunch و ...)\n\n"
-                "📅 اخبار به صورت خودکار هر ۴ ساعت در زمان‌های زیر ارسال می‌شود:\n"
-                "۸ صبح، ۱۲ ظهر، ۴ عصر، ۸ شب، ۱۲ شب، ۴ صبح (به وقت ایران)\n\n"
+                "📅 اخبار هر روز ساعت ۸ صبح به وقت تهران به صورت خودکار ارسال می‌شود.\n\n"
                 "برای تنظیم موضوعات، روی /topics کلیک کنید!"
             )
         else:
@@ -398,8 +382,7 @@ class TelegramBot:
                 "⚙️ You can customize:\n"
                 "• News topics (Technology, Science, Politics, etc.)\n"
                 "• News sources (CNN, BBC, TechCrunch, etc.)\n\n"
-                "📅 News will be sent automatically every 4 hours at:\n"
-                "8 AM, 12 PM, 4 PM, 8 PM, 12 AM, 4 AM (IRST)\n\n"
+                "📅 News will be sent automatically once per day at 8:00 AM Tehran time.\n\n"
                 "Click /topics to set up your topics!"
             )
         # Handle both Update and CallbackQuery
@@ -635,10 +618,14 @@ class TelegramBot:
             chat_id = str(update.message.chat.id)
             update_user_activity(chat_id)
             
-            # Regular message - suggest using commands
-            await update.message.reply_text(
-                "💡 Use /help to see available commands or /topics to manage your settings!"
+            # Regular message - suggest using commands in the user's language.
+            lang = get_user_language(chat_id)
+            text = (
+                "💡 برای دیدن دستورات موجود /help یا برای مدیریت تنظیمات /topics را ارسال کنید!"
+                if lang == 'fa'
+                else "💡 Use /help to see available commands or /topics to manage your settings!"
             )
+            await update.message.reply_text(text)
         except Exception as e:
             print(f"Error in handle_message: {e}")
             await update.message.reply_text("❌ An error occurred. Please try again.")
@@ -1108,6 +1095,7 @@ class TelegramBot:
 
     async def error(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle errors"""
+        self._last_processing_error = context.error
         logger.error(f"Update {update} caused error", exc_info=context.error)
         try:
             if update and update.effective_message:
