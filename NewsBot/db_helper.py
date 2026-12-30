@@ -174,6 +174,13 @@ def toggle_user_topic(chat_id, topic_name):
 
 def toggle_user_source(chat_id, source_domain):
     """Toggle a source on/off for a user"""
+    # Do not let callback payloads create preferences for domains that are not
+    # part of the supported source menus.
+    from NewsBot.categories import get_source_category
+
+    if not get_source_category(source_domain):
+        return None
+
     with session_scope() as session:
         user_id = _get_user_id(session, chat_id)
         if not user_id:

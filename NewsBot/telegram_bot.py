@@ -638,8 +638,9 @@ class TelegramBot:
         try:
             update_user_activity(chat_id)
 
-            # If user record was deleted, allow re-registration via the same initial flow.
-            if not get_user(chat_id) and data not in ("confirm_delete", "cancel_delete") and not data.startswith("set_lang_"):
+            # Any callback from a deleted user's old message must restart registration.
+            # This also covers stale confirm/cancel buttons from a previous delete flow.
+            if not get_user(chat_id):
                 user = update.effective_user
                 create_user(
                     chat_id=chat_id,
@@ -653,6 +654,7 @@ class TelegramBot:
                     [InlineKeyboardButton("فارسی 🇮🇷", callback_data="set_lang_fa")],
                 ]
                 reply_markup = InlineKeyboardMarkup(keyboard)
+                await query.answer()
                 await query.message.reply_text(
                     "Please select your language:\nلطفا زبان خود را انتخاب کنید:",
                     reply_markup=reply_markup,
@@ -742,9 +744,11 @@ class TelegramBot:
                     category_id = data.split(":")[1]
                     result = await self.show_topic_category(chat_id, category_id)
                     if result:
+                        await query.answer()
                         message_text, reply_markup = result
                         await query.edit_message_text(text=message_text, reply_markup=reply_markup)
                     else:
+                        await query.answer()
                         await query.message.reply_text("❌ Category not found.")
                     
                 # Handle source category selection
@@ -752,9 +756,11 @@ class TelegramBot:
                     category_id = data.split(":")[1]
                     result = await self.show_source_category(chat_id, category_id)
                     if result:
+                        await query.answer()
                         message_text, reply_markup = result
                         await query.edit_message_text(text=message_text, reply_markup=reply_markup)
                     else:
+                        await query.answer()
                         await query.message.reply_text("❌ Category not found.")
                     
                 # Handle topic toggle
@@ -860,6 +866,7 @@ class TelegramBot:
                 # Handle navigation buttons
                 elif data == "show_topics":
                     lang = get_user_language(chat_id)
+                    await query.answer()
                     
                     message = "📚 Choose a topic category to manage your news topics:\n\n" if lang != 'fa' else "📚 یک دسته‌بندی موضوعی را برای مدیریت موضوعات خبری انتخاب کنید:\n\n"
                     
@@ -884,6 +891,7 @@ class TelegramBot:
                     
                 elif data == "show_sources":
                     lang = get_user_language(chat_id)
+                    await query.answer()
                     
                     message = "📰 Choose a source category to manage your news sources:\n\n" if lang != 'fa' else "📰 یک دسته‌بندی منبع را برای مدیریت منابع خبری انتخاب کنید:\n\n"
                     
@@ -908,6 +916,7 @@ class TelegramBot:
                     
                 elif data == "delete_user":
                     lang = get_user_language(chat_id)
+                    await query.answer()
                     if lang == 'fa':
                         text = "⚠️ آیا مطمئن هستید می‌خواهید تمام اطلاعات شما از دیتابیس حذف شود؟\nاین کار برگشت‌پذیر نیست."
                         confirm_text = "✅ تایید حذف"
@@ -924,6 +933,7 @@ class TelegramBot:
 
                 elif data == "confirm_delete":
                     lang = get_user_language(chat_id)
+                    await query.answer()
                     deleted = delete_user(chat_id)
 
                     # Clear any in-memory cached news for this chat
@@ -939,6 +949,7 @@ class TelegramBot:
 
                 elif data == "cancel_delete":
                     lang = get_user_language(chat_id)
+                    await query.answer()
                     text = "✅ Deletion canceled." if lang != 'fa' else "✅ عملیات حذف لغو شد."
                     keyboard = [
                         [InlineKeyboardButton("📚 Manage Topics" if lang != 'fa' else "📚 مدیریت موضوعات", callback_data="show_topics")],
@@ -949,6 +960,7 @@ class TelegramBot:
                     await query.edit_message_text(text=text, reply_markup=InlineKeyboardMarkup(keyboard))
 
                 elif data == "get_news":
+                    await query.answer()
                     enabled_sources = get_enabled_sources_for_user(chat_id)
                     enabled_topics = get_enabled_topics_for_user(chat_id)
                     if not enabled_topics or not enabled_sources:
