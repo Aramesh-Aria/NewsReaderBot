@@ -4,10 +4,9 @@
 Python 3.8+ bilingual (EN/FA) Telegram news bot. It fetches personalized news from NewsAPI.org per user topics/sources, stores users/preferences in SQLAlchemy + Alembic, and currently runs as a long-running **polling** process.
 
 ## Run & verify
-- Local run: `uvicorn main:app --reload` (requires `BOT_TOKEN`, `API_KEY`, `DATABASE_URL`, `TELEGRAM_WEBHOOK_SECRET`, and `SCHEDULED_NEWS_SECRET` in `.env`; loads `.env` via python-dotenv).
+- Local run: `uvicorn main:app --reload` (requires `BOT_TOKEN`, `API_KEY`, `DATABASE_URL`, `TELEGRAM_WEBHOOK_SECRET`, and `SCHEDULED_NEWS_SECRET` in `.env`; loads `.env` via python-dotenv). Production runs as a FastAPI Vercel Function on Python 3.12.
 - DB migrations: `MIGRATION_DATABASE_URL=... python -m alembic upgrade head` (out-of-band against a separate Supabase migration/session connection). `alembic/env.py` honors `MIGRATION_DATABASE_URL` before `DATABASE_URL`.
-- Dev-only table creation: set `DB_CREATE_TABLES=1` (uses `Base.metadata.create_all`) — don't combine with Alembic in prod.
-- Startup migrations flag: `RUN_MIGRATIONS=1` runs `alembic upgrade head` inside `main.py`.
+- Production never runs migrations or creates tables at startup. `MIGRATION_DATABASE_URL` is used only by the out-of-band Alembic command.
 - Tests (Python 3.12, real PostgreSQL only, no SQLite fallback): `pip install -r requirements-dev.txt`, then `TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsbot_test python -m pytest`. The harness resets the test database's `public` schema before tests, so `TEST_DATABASE_URL` must point at a dedicated throwaway database. See `docs/testing.md`. No lint/typecheck config; also verify by running the bot and exercising commands; UI strings are bilingual (`en`/`fa`).
 
 ## Real module layout (ignore `src/`)
@@ -20,10 +19,10 @@ Despite `src/GEMINI.md` / `src/RUNFLARE.md` referencing `src/`, the actual packa
 - `NewsBot/news_fetcher.py` — synchronous `requests` client against `https://newsapi.org/v2/everything` (hardcoded `language="en"`).
 - `NewsBot/categories.py` — static `TOPIC_CATEGORIES` / `SOURCE_CATEGORIES` and lookup helpers.
 - `alembic/versions/` — 3 migrations. `NewsBot/setup.py` is fully commented out (dead).
-- README commands referencing `python setup.py`, `cp env.template .env`, `python test_db.py` are **stale** — those files don't exist.
+- The operator procedure is in `docs/operator-runbook.md`; README commands must remain executable against the current repository.
 
 ## Gotchas
-- In-memory state exists only in the process: `_news_pagination_cache` (keyed `chat_id:message_id`, 1h TTL) and `_translation_cache` in `TelegramBot`; plus `JobQueue` scheduling for auto-news. They break under serverless/multi-instance; see ADRs.
+- The deployed runtime has no pagination or translation cache and no `JobQueue`. Pagination callbacks return the localized expiry prompt when state is unavailable; daily delivery is triggered by GitHub Actions.
 - `python-telegram-bot` is pinned to `20.6`; the app uses `updater(None)` and `job_queue(None)` and processes webhook updates directly.
 - Translation uses the unofficial endpoint `https://translate.googleapis.com/translate_a/single`; tune via `TRANSLATE_CONCURRENCY` (default 8) and `TRANSLATE_TIMEOUT_SECONDS` (default 4).
 - `PERF_LOG=1` enables debug perf timing logs.

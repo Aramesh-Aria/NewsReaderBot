@@ -1,190 +1,134 @@
-# 🤖 NewsReaderBot
+# NewsReaderBot
 
-<!-- ⚠️ توجه: این ربات هنوز منتشر نشده و در حال توسعه است. به‌محض آماده‌سازی، لینک دسترسی به ربات در همین صفحه قرار خواهد گرفت. -->
+NewsReaderBot is a bilingual English/Farsi Telegram bot that fetches personalized
+news from [NewsAPI.org](https://newsapi.org/). Users choose topics and sources,
+and the bot keeps those preferences in PostgreSQL.
 
-## 🧭 معرفی
+The production architecture is request-driven:
 
-یک ربات تلگرام هوشمند برای دریافت اخبار شخصی‌سازیِشده از [NewsAPI.org](https://newsapi.org/)
+- Telegram sends updates to the FastAPI `POST /webhook` endpoint deployed as a
+  Vercel Function on the free Hobby plan.
+- Supabase PostgreSQL stores users and preferences. Runtime traffic uses the
+  shared transaction pooler; Alembic migrations run out of band.
+- GitHub Actions calls `POST /send-scheduled-news` once per day at 08:00 Tehran
+  time (04:30 UTC). The workflow also supports manual dispatch.
+- Polling, `JobQueue`, and both in-memory caches are removed from the runtime.
 
----
+This setup is designed for the free Vercel Hobby, Supabase Free, and GitHub
+Actions allowances and does not require a credit card or billing account.
 
-## 🌟 ویژگی‌های کلیدی
+## Features
 
-* دریافت اخبار مرتبط با **موضوعات دلخواه کاربر**
-* امکان **انتخاب منابع خبری** معتبر مانند CNN، BBC، NYTimes، و...
-* رابط کاربری تعاملی با **دکمه‌های دو سطحی** برای مدیریت ترجیحات
-* دسته‌بندی موضوعات و منابع به صورت گروهی و قابل پیمایش
-* **پشتیبانی کامل از زبان فارسی و انگلیسی** با حفظ زبان در تمام بخش‌ها
-* فیلتر اخبار به زبان انگلیسی
-* پشتیبانی از **SQLAlchemy ORM** و **مهاجرت پایگاه داده با Alembic**
-* **اسکریپت‌های نصب و تست خودکار** برای سهولت راه‌اندازی
-* معماری مقیاس‌پذیر و قابل گسترش
+- Personalized news by topic and source
+- English and Farsi user interfaces
+- Topic and source menus with inline buttons
+- On-demand `/news` with pagination
+- Daily personalized delivery at 08:00 Tehran time
+- Persistent user preferences in PostgreSQL
+- Webhook authentication and a separate scheduled-broadcast secret
 
----
-## 🧱 ساختار پایگاه داده
+## Bot commands
 
-| جدول           | شرح                                             |
-| -------------- | ----------------------------------------------- |
-| `users`        | اطلاعات کاربران (شناسه، نام، فعالیت اخیر و...)  |
-| `user_topics`  | ترجیحات موضوعی کاربران (با دسته‌بندی)           |
-| `user_sources` | ترجیحات منابع خبری برای هر کاربر (فعال/غیرفعال) |
+| Command | Purpose |
+| --- | --- |
+| `/start` | Register and choose a language |
+| `/help` | Show available commands |
+| `/news` | Fetch personalized news |
+| `/topics` | Manage news topics |
+| `/sources` | Manage news sources |
+| `/info` | Show current preferences |
+| `/language` | Change the bot language |
+| `/delete` | Delete the user's data |
 
----
+## Local development
 
-## 🗂 دسته‌بندی موضوعات و منابع خبری
-
-### 🧠 دسته‌های موضوعی
-
-| گروه اصلی        | نمونه موضوعات                      |
-| ---------------- | ---------------------------------- |
-| فناوری و دیجیتال | AI، Programming، Cybersecurity     |
-| علم و آموزش      | Science، Health، Space             |
-| سیاست و اقتصاد   | Politics، Economy، Business        |
-| فرهنگ و رسانه    | Movies، Music، Entertainment       |
-| اجتماع           | Human Rights، Society، Immigration |
-| ورزش و بازی      | Football، Sports، Gaming           |
-| منطقه‌ای         | Iran News، US News، Middle East    |
-
-### 🌐 دسته‌های منابع خبری
-
-| گروه منابع          | نمونه وب‌سایت‌ها                    |
-| ------------------- | ----------------------------------- |
-| بین‌المللی          | CNN, BBC, NYTimes, Reuters          |
-| فناوری              | The Verge, TechCrunch, WIRED        |
-| سیاست آمریکا        | Politico, Fox News, NBC             |
-| خاورمیانه (English) | Al-Monitor, Arab News, Tehran Times |
----
-### 🧰 پیش‌نیازها
-
-* Python 3.8 یا بالاتر
-* ساخت ربات در [BotFather](https://t.me/BotFather)
-* دریافت API Key از [NewsAPI](https://newsapi.org/)
-* Git (برای کلون کردن پروژه)
-
----
-
-### ⚙️ نصب و راه‌اندازی محلی
-
-This service runs on Python 3.12 as a FastAPI Vercel Function. Install with
-`pip install -r requirements-dev.txt`, create `.env` with all required runtime
-variables, run `python -m alembic upgrade head`, then use `uvicorn main:app`.
-
-For Supabase, use the shared transaction-pooler URL (port 6543,
-`sslmode=require`) as `DATABASE_URL` and a separate direct/session connection
-as `MIGRATION_DATABASE_URL`. The deployed app never migrates or creates tables
-at startup. Store `BOT_TOKEN`, `API_KEY`, `DATABASE_URL`,
-`TELEGRAM_WEBHOOK_SECRET`, and `SCHEDULED_NEWS_SECRET` as Vercel Secret
-environment variables. `vercel.json` caps the Hobby Function at 300 seconds.
-
-#### نصب دستی
-
-```bash
-# نصب کتابخانه‌ها
-pip install -r requirements.txt
-
-# راه‌اندازی پایگاه داده
-python -m alembic upgrade head
-
-# اجرای تست‌ها (روی PostgreSQL واقعی؛ جزئیات در docs/testing.md)
-TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsbot_test python -m pytest
-```
-
-#### 🚀 اجرای ربات
-
-```bash
-# اجرای FastAPI محلی
-uvicorn main:app --reload
-
-```
----
-## 📱 دستورات ربات
-| دستور      | عملکرد                              |
-| ---------- | ----------------------------------- |
-| `/start`   | شروع و ثبت نام کاربر                |
-| `/help`    | نمایش راهنمای دستورات               |
-| `/news`    | دریافت اخبار شخصی‌سازی‌شده          |
-| `/topics`  | مدیریت موضوعات خبری (دسته‌بندی شده) |
-| `/sources` | مدیریت منابع خبری (دسته‌بندی شده)   |
-| `/info`    | نمایش ترجیحات فعلی                  |
-| `/language`| تغییر زبان ربات (فارسی/انگلیسی)     |
-
----
-## 📸 نمونه رابط کاربری
-
-![پیام تلگرام](src/preview.gif)
-
-
----
-### 🧪 تست و عیب‌یابی
-
-تست‌ها روی **Python 3.12** و یک پایگاه داده واقعی **PostgreSQL** اجرا می‌شوند. اگر `TEST_DATABASE_URL` تنظیم نشده یا پایگاه داده در دسترس نباشد، تست‌ها با پیام واضح خطا می‌دهند و هرگز به SQLite برنمی‌گردند. این پایگاه داده باید اختصاصی تست باشد، چون اسکیما‌ی `public` آن بازنشانی می‌شود.
+Use Python 3.12 and PostgreSQL. The application does not fall back to SQLite
+for tests, and the deployed service does not create tables or run migrations at
+startup.
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements-dev.txt
-createdb newsbot_test
-
-TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsbot_test python -m pytest
+python -m pip install -r requirements-dev.txt
+cp .env_example .env
 ```
 
-راهنمای کامل تست و مهاجرت‌ها: `docs/testing.md`
+Edit `.env` with the required values. Keep `.env` private; it is ignored by
+Git. A local development database can be used for `DATABASE_URL`, or you can
+use the Supabase runtime pooler URL described in the operator runbook.
 
-#### عیب‌یابی مشکلات رایج
+Apply the schema with a separate migration connection:
 
-**مشکل اتصال شبکه:**
 ```bash
-# بررسی تنظیمات فایروال
-# اطمینان از دسترسی به اینترنت
-# بررسی کلیدهای API
+MIGRATION_DATABASE_URL="postgresql://..." python -m alembic upgrade head
 ```
 
-**مشکل زبان:**
-- ربات از زبان‌های فارسی و انگلیسی پشتیبانی می‌کند
-- زبان انتخاب شده در تمام بخش‌ها حفظ می‌شود
+Run the FastAPI app locally:
 
----
-
-
-### 🔄 مهاجرت از نسخه قدیمی
-
-#### مرحله ۱: پشتیبان‌گیری
 ```bash
-# پشتیبان‌گیری از دیتابیس قدیمی
-cp subscribers.db subscribers_backup.db
-```
-
-#### مرحله ۲: نصب وابستگی‌های جدید
-```bash
-# نصب کتابخانه‌های جدید
-pip install sqlalchemy alembic python-dotenv
-
-# اجرای مهاجرت‌ها با اتصال جداگانه در صورت نیاز
-MIGRATION_DATABASE_URL=postgresql://... python -m alembic upgrade head
-```
-
-#### مرحله ۳: راه‌اندازی پایگاه داده جدید
-```bash
-# اجرای مهاجرت‌های پایگاه داده
-python -m alembic upgrade head
-
-# اجرای تست‌ها روی یک PostgreSQL تست اختصاصی
-TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsbot_test python -m pytest
-```
-
-#### مرحله ۴: راه‌اندازی مجدد
-```bash
-# اجرای FastAPI با ساختار جدید
 uvicorn main:app --reload
 ```
 
-#### مرحله ۵: تست عملکرد
-- ارسال `/start` توسط کاربران
-- بررسی عملکرد زبان‌های فارسی و انگلیسی
-- تست مدیریت موضوعات و منابع
+The app requires `BOT_TOKEN`, `API_KEY`, `DATABASE_URL`,
+`TELEGRAM_WEBHOOK_SECRET`, and `SCHEDULED_NEWS_SECRET` when it starts.
 
----
+## Tests
 
+Tests require Python 3.12 and a dedicated, throwaway PostgreSQL database. The
+harness resets that database's `public` schema, so never use a development or
+production database as `TEST_DATABASE_URL`.
 
-* 📬 [ربات تلگرام پروژه](https://t.me/News_AriaBot)
+```bash
+createdb -h localhost -p 5432 -U postgres newsbot_test
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsbot_test python -m pytest
+```
 
+See [docs/testing.md](docs/testing.md) for the test coverage and database
+details.
+
+## Deployment and operations
+
+The complete, reproducible procedure is in
+[docs/operator-runbook.md](docs/operator-runbook.md). It covers:
+
+1. Creating a Supabase Free project and applying migrations with a separate
+   session/direct connection
+2. Deploying the FastAPI app to Vercel Hobby with Python 3.12
+3. Setting Vercel Secret environment variables
+4. Registering and verifying the Telegram webhook
+5. Setting GitHub repository secrets for the daily workflow
+6. Running the workflow manually when a scheduled run is delayed or fails
+
+The short webhook registration command is:
+
+```bash
+BOT_TOKEN="..." \
+TELEGRAM_WEBHOOK_SECRET="..." \
+python scripts/register_webhook.py --service-url https://<deployment>.vercel.app
+```
+
+The command calls Telegram `setWebhook` with the secret token, the `message`
+and `callback_query` update types, and `drop_pending_updates=true`; it then
+checks `getWebhookInfo`.
+
+## Free-tier operational limits
+
+- Vercel Hobby functions have a 300-second maximum duration. A scheduled
+  broadcast must finish within that limit. Exceeding included usage can pause
+  the project/team until the quota period resets.
+- Supabase Free provides a small database, can pause after inactivity, and does
+  not include automatic backups or point-in-time recovery. The daily workflow
+  normally keeps the database active, but this is not a guaranteed threshold.
+- GitHub Actions includes free compute for this small daily workflow. Scheduled
+  runs can be delayed or dropped, and public repositories can have schedules
+  disabled after 60 days without repository activity. Use `workflow_dispatch`
+  for a manual retry.
+
+## Project layout
+
+- `main.py`: FastAPI Vercel entrypoint and HTTP endpoints
+- `NewsBot/`: Telegram handlers, database helpers, models, and webhook tooling
+- `scripts/register_webhook.py`: idempotent webhook registration and verification
+- `alembic/`: database migrations
+- `.github/workflows/daily-scheduled-news.yml`: daily broadcast and manual dispatch
+- `docs/operator-runbook.md`: deployment and operator procedures
