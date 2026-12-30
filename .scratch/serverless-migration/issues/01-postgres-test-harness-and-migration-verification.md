@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] pytest and required test dependencies are declared, install and run on Python 3.12, and the repository ignore rules no longer exclude test files.
 - [x] The test suite can be pointed at a real PostgreSQL test database through a documented environment variable; when it is unset or unreachable, tests fail with a clear message instead of using SQLite.
