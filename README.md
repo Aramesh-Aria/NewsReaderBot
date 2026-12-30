@@ -63,53 +63,37 @@
 
 ---
 
-### ⚙️ نصب و راه‌اندازی
+### ⚙️ نصب و راه‌اندازی محلی
 
-#### روش ۱: نصب خودکار (توصیه شده)
+This service runs on Python 3.12 as a FastAPI Vercel Function. Install with
+`pip install -r requirements-dev.txt`, create `.env` with all required runtime
+variables, run `python -m alembic upgrade head`, then use `uvicorn main:app`.
 
-```bash
-# کلون کردن پروژه
-git clone <repository-url>
-cd NewsReaderBot
+For Supabase, use the shared transaction-pooler URL (port 6543,
+`sslmode=require`) as `DATABASE_URL` and a separate direct/session connection
+as `MIGRATION_DATABASE_URL`. The deployed app never migrates or creates tables
+at startup. Store `BOT_TOKEN`, `API_KEY`, `DATABASE_URL`,
+`TELEGRAM_WEBHOOK_SECRET`, and `SCHEDULED_NEWS_SECRET` as Vercel Secret
+environment variables. `vercel.json` caps the Hobby Function at 300 seconds.
 
-# اجرای اسکریپت نصب خودکار
-python setup.py
-```
-
-اسکریپت `setup.py` به صورت خودکار:
-- ✅ بررسی نسخه Python
-- 📦 نصب کتابخانه‌های مورد نیاز
-- 🔐 ایجاد فایل `.env` با تنظیمات پیش‌فرض
-- 🗄️ راه‌اندازی پایگاه داده
-- 🧪 تست اتصال پایگاه داده
-
-#### روش ۲: نصب دستی
+#### نصب دستی
 
 ```bash
 # نصب کتابخانه‌ها
 pip install -r requirements.txt
 
-# کپی کردن فایل نمونه محیط
-cp env.template .env
-
-# ویرایش فایل .env با کلیدهای API
-# API_KEY=کلید_API_شما
-# BOT_TOKEN=توکن_ربات_شما
-# DATABASE_URL=sqlite:///newsreader.db
-
 # راه‌اندازی پایگاه داده
 python -m alembic upgrade head
 
 # اجرای تست‌ها (روی PostgreSQL واقعی؛ جزئیات در docs/testing.md)
-pip install -r requirements-dev.txt
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsbot_test python -m pytest
 ```
 
 #### 🚀 اجرای ربات
 
 ```bash
-# اجرای ربات (توصیه شده برای تولید)
-python main.py
+# اجرای FastAPI محلی
+uvicorn main:app --reload
 
 ```
 ---
@@ -175,8 +159,8 @@ cp subscribers.db subscribers_backup.db
 # نصب کتابخانه‌های جدید
 pip install sqlalchemy alembic python-dotenv
 
-# یا استفاده از اسکریپت نصب خودکار
-python setup.py
+# اجرای مهاجرت‌ها با اتصال جداگانه در صورت نیاز
+MIGRATION_DATABASE_URL=postgresql://... python -m alembic upgrade head
 ```
 
 #### مرحله ۳: راه‌اندازی پایگاه داده جدید
@@ -190,8 +174,8 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsbot_test pyt
 
 #### مرحله ۴: راه‌اندازی مجدد
 ```bash
-# اجرای ربات با ساختار جدید
-python main.py
+# اجرای FastAPI با ساختار جدید
+uvicorn main:app --reload
 ```
 
 #### مرحله ۵: تست عملکرد

@@ -7,6 +7,7 @@ import hmac
 import json
 import logging
 import os
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -14,7 +15,7 @@ from fastapi.responses import JSONResponse
 from telegram import Update
 from dotenv import load_dotenv
 
-from NewsBot.db import init_db
+from NewsBot.db import get_engine, init_db  # init_db retained for older integrations
 from NewsBot.telegram_bot import TelegramBot
 
 logger = logging.getLogger(__name__)
@@ -23,14 +24,33 @@ load_dotenv()
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    bot_token = os.getenv("BOT_TOKEN")
-    news_api_key = os.getenv("API_KEY")
-    if not bot_token:
-        raise ValueError("BOT_TOKEN is not set in environment variables.")
-    if not news_api_key:
-        raise ValueError("API_KEY is not set in environment variables.")
+    required = (
+        "BOT_TOKEN",
+        "API_KEY",
+        "DATABASE_URL",
+        "TELEGRAM_WEBHOOK_SECRET",
+        "SCHEDULED_NEWS_SECRET",
+    )
+    missing = [name for name in required if not os.getenv(name, "").strip()]
+    if missing:
+        raise RuntimeError(
+            "Missing required environment variable(s): " + ", ".join(missing)
+        )
+    webhook_secret = os.environ["TELEGRAM_WEBHOOK_SECRET"]
+    if not 1 <= len(webhook_secret) <= 256 or not re.fullmatch(
+        r"[A-Za-z0-9_-]+", webhook_secret
+    ):
+        raise RuntimeError(
+            "TELEGRAM_WEBHOOK_SECRET must be 1-256 characters using only "
+            "letters, numbers, underscores, or hyphens."
+        )
 
-    init_db(create_tables=False)
+    bot_token = os.environ["BOT_TOKEN"]
+    news_api_key = os.environ["API_KEY"]
+
+    # Schema changes are applied out-of-band with Alembic; startup only opens
+    # the module-scoped SQLAlchemy engine.
+    get_engine()
     bot = TelegramBot(token=bot_token, api_key=news_api_key)
     await bot.initialize()
     application.state.bot = bot

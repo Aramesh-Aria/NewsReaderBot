@@ -4,15 +4,15 @@
 Python 3.8+ bilingual (EN/FA) Telegram news bot. It fetches personalized news from NewsAPI.org per user topics/sources, stores users/preferences in SQLAlchemy + Alembic, and currently runs as a long-running **polling** process.
 
 ## Run & verify
-- Local run: `python main.py` (requires `BOT_TOKEN`, `API_KEY`, `DATABASE_URL` in `.env`; loads `.env` via python-dotenv).
-- DB migrations: `python -m alembic upgrade head` (preferred in prod). `alembic/env.py` overrides `sqlalchemy.url` with env `DATABASE_URL` if set.
+- Local run: `uvicorn main:app --reload` (requires `BOT_TOKEN`, `API_KEY`, `DATABASE_URL`, `TELEGRAM_WEBHOOK_SECRET`, and `SCHEDULED_NEWS_SECRET` in `.env`; loads `.env` via python-dotenv).
+- DB migrations: `MIGRATION_DATABASE_URL=... python -m alembic upgrade head` (out-of-band against a separate Supabase migration/session connection). `alembic/env.py` honors `MIGRATION_DATABASE_URL` before `DATABASE_URL`.
 - Dev-only table creation: set `DB_CREATE_TABLES=1` (uses `Base.metadata.create_all`) — don't combine with Alembic in prod.
 - Startup migrations flag: `RUN_MIGRATIONS=1` runs `alembic upgrade head` inside `main.py`.
 - Tests (Python 3.12, real PostgreSQL only, no SQLite fallback): `pip install -r requirements-dev.txt`, then `TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsbot_test python -m pytest`. The harness resets the test database's `public` schema before tests, so `TEST_DATABASE_URL` must point at a dedicated throwaway database. See `docs/testing.md`. No lint/typecheck config; also verify by running the bot and exercising commands; UI strings are bilingual (`en`/`fa`).
 
 ## Real module layout (ignore `src/`)
 Despite `src/GEMINI.md` / `src/RUNFLARE.md` referencing `src/`, the actual package is `NewsBot/` at repo root:
-- `main.py` — entrypoint: loads `.env`, optional migrations, `TelegramBot(...).app.run_polling(...)`.
+- `main.py` — Vercel/FastAPI entrypoint with `/webhook` and `/send-scheduled-news`; it does not migrate or create tables at startup.
 - `NewsBot/telegram_bot.py` — all handlers, callbacks, pagination, translation, scheduled jobs.
 - `NewsBot/models.py` — `User`, `UserSource`, `UserTopic` (SQLAlchemy declarative).
 - `NewsBot/db.py` — cached engine/sessionmaker; SQLite uses `NullPool`; Postgres pools via `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`; `session_scope()` context manager commits/rolls back.
@@ -24,7 +24,7 @@ Despite `src/GEMINI.md` / `src/RUNFLARE.md` referencing `src/`, the actual packa
 
 ## Gotchas
 - In-memory state exists only in the process: `_news_pagination_cache` (keyed `chat_id:message_id`, 1h TTL) and `_translation_cache` in `TelegramBot`; plus `JobQueue` scheduling for auto-news. They break under serverless/multi-instance; see ADRs.
-- `python-telegram-bot` is pinned to `20.6`; `run_polling` is async and called from sync `main` (`AsyncIOScheduler` style call pattern).
+- `python-telegram-bot` is pinned to `20.6`; the app uses `updater(None)` and `job_queue(None)` and processes webhook updates directly.
 - Translation uses the unofficial endpoint `https://translate.googleapis.com/translate_a/single`; tune via `TRANSLATE_CONCURRENCY` (default 8) and `TRANSLATE_TIMEOUT_SECONDS` (default 4).
 - `PERF_LOG=1` enables debug perf timing logs.
 - User language is stored in `users.language` (`'en'`/`'fa'`, nullable until first `/start` choice); every user-facing message must branch on it.

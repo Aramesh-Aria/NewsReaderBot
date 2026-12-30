@@ -2,16 +2,17 @@ import os
 import logging
 from contextlib import contextmanager
 from functools import lru_cache
-from typing import Generator
+from typing import Generator, Optional
 
 from sqlalchemy import create_engine
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import NullPool
 
 from NewsBot.models import Base
 
 logger = logging.getLogger(__name__)
+engine: Optional[Engine] = None
 
 
 def _get_database_url() -> str:
@@ -23,6 +24,7 @@ def _get_database_url() -> str:
 
 @lru_cache(maxsize=1)
 def get_engine() -> Engine:
+    global engine
     database_url = _get_database_url()
 
     echo = os.getenv("SQLALCHEMY_ECHO", "").strip() == "1"
@@ -40,12 +42,23 @@ def get_engine() -> Engine:
         )
         return engine
 
-    pool_size = int(os.getenv("DB_POOL_SIZE", "5"))
-    max_overflow = int(os.getenv("DB_MAX_OVERFLOW", "10"))
+    # Keep one local connection per warm serverless instance for Supabase's
+    # shared transaction pooler. These remain configurable for local tuning.
+    pool_size = int(os.getenv("DB_POOL_SIZE", "1"))
+    max_overflow = int(os.getenv("DB_MAX_OVERFLOW", "0"))
     pool_timeout = int(os.getenv("DB_POOL_TIMEOUT", "30"))
 
+    # Never silently use an unencrypted PostgreSQL connection. Supabase URLs
+    # should already contain this parameter; add it for bare operator URLs.
+    parsed_url = make_url(database_url)
+    if parsed_url.get_backend_name() == "postgresql" and "sslmode" not in parsed_url.query:
+        parsed_url = parsed_url.update_query_dict({"sslmode": "require"})
+
+    # psycopg2 uses ordinary unnamed statements by default. Do not configure
+    # server-side prepared statements: transaction pooling cannot support them.
+
     engine = create_engine(
-        database_url,
+        parsed_url,
         echo=echo,
         pool_pre_ping=True,
         pool_size=pool_size,

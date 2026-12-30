@@ -54,6 +54,7 @@ def _client(monkeypatch, secret="test-secret"):
     monkeypatch.setenv("API_KEY", "api-key")
     monkeypatch.setenv("DATABASE_URL", "postgresql://unused")
     monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", secret)
+    monkeypatch.setenv("SCHEDULED_NEWS_SECRET", "cron-secret")
     monkeypatch.setattr(main, "TelegramBot", FakeTelegramBot)
     monkeypatch.setattr(main, "init_db", lambda create_tables=False: None)
     monkeypatch.setattr(

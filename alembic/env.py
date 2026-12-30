@@ -39,7 +39,11 @@ def run_migrations_offline() -> None:
 
     """
     # Use environment variable if available, otherwise fall back to config
-    url = os.getenv('DATABASE_URL') or config.get_main_option("sqlalchemy.url")
+    url = (
+        os.getenv('MIGRATION_DATABASE_URL')
+        or os.getenv('DATABASE_URL')
+        or config.get_main_option("sqlalchemy.url")
+    )
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -59,13 +63,13 @@ def run_migrations_online() -> None:
 
     """
     # Use environment variable if available, otherwise fall back to config
-    database_url = os.getenv('DATABASE_URL')
+    database_url = os.getenv('MIGRATION_DATABASE_URL') or os.getenv('DATABASE_URL')
     if database_url:
         # Override the config with environment variable. Alembic reads options
         # through ConfigParser interpolation, so literal percent signs must be
         # escaped.
         config.set_main_option('sqlalchemy.url', database_url.replace('%', '%%'))
-    
+
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
@@ -84,4 +88,4 @@ def run_migrations_online() -> None:
 if context.is_offline_mode():
     run_migrations_offline()
 else:
-    run_migrations_online() 
+    run_migrations_online()
