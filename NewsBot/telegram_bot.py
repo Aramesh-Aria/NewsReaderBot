@@ -897,7 +897,7 @@ class TelegramBot:
                     await update.message.reply_text(message)
                 else:
                     await self.app.bot.send_message(chat_id, message)
-                return
+                return True
 
             # Get user preferences and language
             enabled_sources = get_enabled_sources_for_user(chat_id)
@@ -927,7 +927,7 @@ class TelegramBot:
                     else:
                         message = "❌ First select at least one Source, then tap News again.\n/sources"
                 await send_text(message)
-                return
+                return True
             
             # Fetch personalized news using the new topic system
             t0 = time.perf_counter()
@@ -944,7 +944,7 @@ class TelegramBot:
             if not articles:
                 message = "📭 No news found matching your preferences. Try adjusting your topics or sources." if lang != 'fa' else "📭 هیچ خبری مطابق با تنظیمات شما یافت نشد. موضوعات یا منابع خود را تنظیم کنید."
                 await send_text(message)
-                return
+                return True
             
             items_per_page = self._news_items_per_page
             page_text, total_pages = await self._build_news_page_text(
@@ -972,6 +972,7 @@ class TelegramBot:
                     reply_markup=reply_markup,
                     disable_web_page_preview=disable_preview,
                 )
+            return True
 
         except Exception as e:
             logger.exception("Error in send_news_to_user")
@@ -981,16 +982,26 @@ class TelegramBot:
                 await update.message.reply_text(error_message)
             else:
                 await self.app.bot.send_message(chat_id, error_message)
-            return
+            return False
 
-    async def send_scheduled_news(self, context: CallbackContext):
-        """Send scheduled news to all users"""
-        try:
-            users = get_all_users()
-            for user in users:
-                await self.send_news_to_user(user.chat_id)
-        except Exception as e:
-            logger.exception("Error in send_scheduled_news")
+    async def send_scheduled_news(self, context: CallbackContext = None):
+        """Send personalized news to every registered user once."""
+        users = get_all_users()
+        summary = {"users": len(users), "sent": 0, "failed": 0}
+
+        for user in users:
+            try:
+                delivered = await self.send_news_to_user(user.chat_id)
+                if delivered:
+                    summary["sent"] += 1
+                else:
+                    summary["failed"] += 1
+                    logger.error("Scheduled news failed for chat_id=%s", user.chat_id)
+            except Exception:
+                summary["failed"] += 1
+                logger.exception("Scheduled news failed for chat_id=%s", user.chat_id)
+
+        return summary
 
     async def error(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle errors"""

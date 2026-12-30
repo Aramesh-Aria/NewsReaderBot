@@ -50,6 +50,12 @@ def _authorized(request: Request) -> bool:
     return bool(expected) and hmac.compare_digest(provided, expected)
 
 
+def _cron_authorized(request: Request) -> bool:
+    expected = os.getenv("SCHEDULED_NEWS_SECRET", "")
+    provided = request.headers.get("X-Cron-Secret", "")
+    return bool(expected) and hmac.compare_digest(provided, expected)
+
+
 @app.post("/webhook")
 async def webhook(request: Request):
     if not _authorized(request):
@@ -108,3 +114,18 @@ async def webhook(request: Request):
         return JSONResponse({"detail": "Update processing failed"}, status_code=500)
 
     return {"ok": True}
+
+
+@app.post("/send-scheduled-news")
+async def send_scheduled_news(request: Request):
+    if not _cron_authorized(request):
+        return JSONResponse({"detail": "Forbidden"}, status_code=403)
+
+    try:
+        async with request.app.state.processing_lock:
+            summary = await request.app.state.bot.send_scheduled_news()
+    except Exception:
+        logger.exception("Scheduled news broadcast failed")
+        return JSONResponse({"detail": "Scheduled news broadcast failed"}, status_code=500)
+
+    return summary

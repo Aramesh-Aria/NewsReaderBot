@@ -42,6 +42,9 @@ class FakeTelegramBot:
     async def shutdown(self):
         self.app.running = False
 
+    async def send_scheduled_news(self):
+        return {"users": 2, "sent": 2, "failed": 0}
+
 
 def _client(monkeypatch, secret="test-secret"):
     from fastapi.testclient import TestClient
@@ -61,6 +64,10 @@ def _client(monkeypatch, secret="test-secret"):
 
 def _headers(secret="test-secret"):
     return {"X-Telegram-Bot-Api-Secret-Token": secret}
+
+
+def _cron_headers(secret="cron-secret"):
+    return {"X-Cron-Secret": secret}
 
 
 def test_webhook_rejects_missing_or_wrong_secret_without_processing(monkeypatch):
@@ -144,3 +151,35 @@ def test_webhook_returns_500_when_processing_fails(monkeypatch):
 
         assert response.status_code == 500
         assert response.json() == {"detail": "Update processing failed"}
+
+
+def test_scheduled_news_rejects_missing_or_wrong_secret(monkeypatch):
+    with _client(monkeypatch) as client:
+        assert client.post("/send-scheduled-news").status_code == 403
+        monkeypatch.setenv("SCHEDULED_NEWS_SECRET", "cron-secret")
+        assert client.post(
+            "/send-scheduled-news", headers=_cron_headers("wrong")
+        ).status_code == 403
+
+
+def test_scheduled_news_returns_broadcast_summary(monkeypatch):
+    with _client(monkeypatch) as client:
+        monkeypatch.setenv("SCHEDULED_NEWS_SECRET", "cron-secret")
+        response = client.post("/send-scheduled-news", headers=_cron_headers())
+
+        assert response.status_code == 200
+        assert response.json() == {"users": 2, "sent": 2, "failed": 0}
+
+
+def test_scheduled_news_returns_500_for_fatal_broadcast_failure(monkeypatch):
+    with _client(monkeypatch) as client:
+        monkeypatch.setenv("SCHEDULED_NEWS_SECRET", "cron-secret")
+
+        async def fail_broadcast():
+            raise RuntimeError("database unavailable")
+
+        FakeTelegramBot.instances[0].send_scheduled_news = fail_broadcast
+        response = client.post("/send-scheduled-news", headers=_cron_headers())
+
+        assert response.status_code == 500
+        assert response.json() == {"detail": "Scheduled news broadcast failed"}

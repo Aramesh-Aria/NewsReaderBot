@@ -1,0 +1,21 @@
+name: Daily scheduled news
+
+on:
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+
+jobs:
+  send-scheduled-news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SCHEDULED_NEWS_URL: ${{ secrets.SCHEDULED_NEWS_URL }}
+      SCHEDULED_NEWS_SECRET: ${{ secrets.SCHEDULED_NEWS_SECRET }}
+    steps:
+      - name: Trigger scheduled news broadcast
+        run: >-
+          curl --fail --silent --show-error --max-time 295
+          --request POST
+          --header "X-Cron-Secret: ${SCHEDULED_NEWS_SECRET}"
+          "${SCHEDULED_NEWS_URL}"
