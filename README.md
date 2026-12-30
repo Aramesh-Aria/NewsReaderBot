@@ -100,8 +100,9 @@ cp env.template .env
 # راه‌اندازی پایگاه داده
 python -m alembic upgrade head
 
-# تست پایگاه داده
-python test_db.py
+# اجرای تست‌ها (روی PostgreSQL واقعی؛ جزئیات در docs/testing.md)
+pip install -r requirements-dev.txt
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsbot_test python -m pytest
 ```
 
 #### 🚀 اجرای ربات
@@ -132,19 +133,18 @@ python main.py
 ---
 ### 🧪 تست و عیب‌یابی
 
-#### تست پایگاه داده
+تست‌ها روی **Python 3.12** و یک پایگاه داده واقعی **PostgreSQL** اجرا می‌شوند. اگر `TEST_DATABASE_URL` تنظیم نشده یا پایگاه داده در دسترس نباشد، تست‌ها با پیام واضح خطا می‌دهند و هرگز به SQLite برنمی‌گردند. این پایگاه داده باید اختصاصی تست باشد، چون اسکیما‌ی `public` آن بازنشانی می‌شود.
+
 ```bash
-python test_db.py
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+createdb newsbot_test
+
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsbot_test python -m pytest
 ```
 
-این اسکریپت موارد زیر را تست می‌کند:
-- 🔌 اتصال پایگاه داده
-- 👤 عملیات کاربر (ایجاد، بازیابی، به‌روزرسانی)
-- 📰 عملیات منابع خبری
-- 📚 عملیات موضوعات
-- 🌐 مدیریت زبان
-- ⚙️ ترجیحات کاربر
-- 📂 سیستم دسته‌بندی
+راهنمای کامل تست و مهاجرت‌ها: `docs/testing.md`
 
 #### عیب‌یابی مشکلات رایج
 
@@ -153,14 +153,6 @@ python test_db.py
 # بررسی تنظیمات فایروال
 # اطمینان از دسترسی به اینترنت
 # بررسی کلیدهای API
-```
-
-**مشکل پایگاه داده:**
-```bash
-# پاک کردن و بازسازی پایگاه داده
-rm newsreader.db
-python -m alembic upgrade head
-python test_db.py
 ```
 
 **مشکل زبان:**
@@ -192,8 +184,8 @@ python setup.py
 # اجرای مهاجرت‌های پایگاه داده
 python -m alembic upgrade head
 
-# تست پایگاه داده جدید
-python test_db.py
+# اجرای تست‌ها روی یک PostgreSQL تست اختصاصی
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsbot_test python -m pytest
 ```
 
 #### مرحله ۴: راه‌اندازی مجدد

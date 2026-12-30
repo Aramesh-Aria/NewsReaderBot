@@ -8,7 +8,7 @@ Python 3.8+ bilingual (EN/FA) Telegram news bot. It fetches personalized news fr
 - DB migrations: `python -m alembic upgrade head` (preferred in prod). `alembic/env.py` overrides `sqlalchemy.url` with env `DATABASE_URL` if set.
 - Dev-only table creation: set `DB_CREATE_TABLES=1` (uses `Base.metadata.create_all`) — don't combine with Alembic in prod.
 - Startup migrations flag: `RUN_MIGRATIONS=1` runs `alembic upgrade head` inside `main.py`.
-- There are **no tests** in the repo (`test_*.py` is gitignored), no lint/typecheck config. Verify by running the bot and exercising commands; UI strings are bilingual (`en`/`fa`).
+- Tests (Python 3.12, real PostgreSQL only, no SQLite fallback): `pip install -r requirements-dev.txt`, then `TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsbot_test python -m pytest`. The harness resets the test database's `public` schema before tests, so `TEST_DATABASE_URL` must point at a dedicated throwaway database. See `docs/testing.md`. No lint/typecheck config; also verify by running the bot and exercising commands; UI strings are bilingual (`en`/`fa`).
 
 ## Real module layout (ignore `src/`)
 Despite `src/GEMINI.md` / `src/RUNFLARE.md` referencing `src/`, the actual package is `NewsBot/` at repo root:

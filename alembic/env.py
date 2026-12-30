@@ -61,8 +61,10 @@ def run_migrations_online() -> None:
     # Use environment variable if available, otherwise fall back to config
     database_url = os.getenv('DATABASE_URL')
     if database_url:
-        # Override the config with environment variable
-        config.set_main_option('sqlalchemy.url', database_url)
+        # Override the config with environment variable. Alembic reads options
+        # through ConfigParser interpolation, so literal percent signs must be
+        # escaped.
+        config.set_main_option('sqlalchemy.url', database_url.replace('%', '%%'))
     
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
