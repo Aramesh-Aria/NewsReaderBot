@@ -4,7 +4,7 @@
 A bilingual (English/Farsi) Telegram bot that sends personalized news. Users pick **topics** and **sources** via inline keyboards; the bot queries [NewsAPI.org](https://newsapi.org/) and sends paginated results, translating headlines/descriptions to Farsi via an unofficial Google Translate endpoint. It runs as a FastAPI webhook service on Render (see `docs/adr/` and `docs/operator-runbook.md`).
 
 ## Stack
-- Python 3.12, `python-telegram-bot==20.6`, `httpx==0.25.1`, `requests==2.26.0`
+- Python 3.12, `python-telegram-bot==20.6`, `httpx==0.25.2`, `requests==2.34.2`
 - SQLAlchemy 1.4 + Alembic 1.11 (SQLite locally / PostgreSQL in prod), `psycopg2-binary`
 - Config: `.env` loaded with `python-dotenv`
 
