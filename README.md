@@ -17,6 +17,10 @@ The production architecture is request-driven:
 This setup is designed for Render Free, Supabase Free, and GitHub
 Actions allowances and does not require a credit card or billing account.
 
+## Live bot
+
+The bot is live on Telegram: [@news_ariabot](https://t.me/news_ariabot)
+
 ## Features
 
 - Personalized news by topic and source
@@ -26,6 +30,7 @@ Actions allowances and does not require a credit card or billing account.
 - Daily personalized delivery at 08:00 Tehran time
 - Persistent user preferences in PostgreSQL
 - Webhook authentication and a separate scheduled-broadcast secret
+- Live Telegram bot: [@news_ariabot](https://t.me/news_ariabot)
 
 ## Bot commands
 
