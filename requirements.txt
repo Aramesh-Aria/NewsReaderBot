@@ -1,10 +1,10 @@
-requests==2.26.0
-python-dotenv==1.0.1
-httpx==0.25.1
+# Runtime dependencies for the Python 3.12 Vercel/FastAPI service.
+requests==2.34.2
+python-dotenv==1.2.5
+httpx==0.29.0
 python-telegram-bot==20.6
-nest_asyncio==1.5.8
-sqlalchemy==1.4.51
-alembic==1.11.1
-psycopg2-binary==2.9.9
-pytest==8.3.4
-fastapi==0.115.6
+sqlalchemy==2.0.59
+alembic==1.20.1
+psycopg2-binary==2.9.13
+fastapi==0.170.3
+uvicorn==0.58.0
