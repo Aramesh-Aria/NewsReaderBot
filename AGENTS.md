@@ -22,7 +22,7 @@ Despite `src/GEMINI.md` / `src/RUNFLARE.md` referencing `src/`, the actual packa
 - The operator procedure is in `docs/operator-runbook.md`; README commands must remain executable against the current repository.
 
 ## Gotchas
-- The deployed runtime has no pagination or translation cache and no `JobQueue`. Pagination callbacks return the localized expiry prompt when state is unavailable; daily delivery is triggered by GitHub Actions.
+- The deployed runtime has no pagination or translation cache and no `JobQueue`. Pagination callbacks carry a page number and re-fetch news, so they work across requests; daily delivery is triggered by GitHub Actions.
 - `python-telegram-bot` is pinned to `20.6`; the app uses `updater(None)` and `job_queue(None)` and processes webhook updates directly.
 - Translation uses the unofficial endpoint `https://translate.googleapis.com/translate_a/single`; tune via `TRANSLATE_CONCURRENCY` (default 8) and `TRANSLATE_TIMEOUT_SECONDS` (default 4).
 - `PERF_LOG=1` enables debug perf timing logs.

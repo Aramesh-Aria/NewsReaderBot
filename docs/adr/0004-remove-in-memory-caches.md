@@ -12,7 +12,9 @@ In serverless (such as Vercel Functions or Google Cloud Functions), each request
 
 ## Decision
 Remove both in-memory caches entirely:
-- Pagination: If a user clicks "Next/Prev" after a new invocation, the bot informs them the list has expired and invites them to run `/news` again.
+- Pagination: Buttons carry a stateless target page number. On each callback the
+  bot re-fetches the user's current news from NewsAPI and renders that page;
+  pagination does not depend on process-local state.
 - Translation: Each translation request is sent to Google Translate without caching; acceptable because translation volume per request is small.
 
 ## Consequences
@@ -23,9 +25,12 @@ Remove both in-memory caches entirely:
 - No risk of serving stale translations or expired news pages across invocations.
 
 ### Negative
-- Pagination buttons ("قبلی / بعدی") will not persist across separate HTTP invocations; user must re-run `/news` to browse news again.
+- Pagination callbacks perform another NewsAPI request, so the list can change
+  slightly between pages and translation work may repeat. The buttons still
+  work across separate HTTP invocations and instances.
 - Slightly more Google Translate API calls (negligible cost for low-to-medium usage).
 
 ### Risks / Mitigations
-- **Risk:** User confusion when pagination expires.
-  - **Mitigation:** Clear UI message ("لیست منقضی شده، دوباره /news بزنید") and fast re-fetch path.
+- **Risk:** A later page may contain a different snapshot of the news feed.
+  - **Mitigation:** Keep the page callback stateless and clamp requested page
+    numbers to the newly fetched result set.

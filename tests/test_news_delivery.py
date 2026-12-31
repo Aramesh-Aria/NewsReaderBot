@@ -1,4 +1,4 @@
-"""Regression tests for uncached translation and expired pagination callbacks."""
+"""Regression tests for stateless pagination and uncached translation."""
 
 from __future__ import annotations
 
@@ -27,8 +27,8 @@ class FakeTranslationClient:
 
 
 class FakeCallbackQuery:
-    def __init__(self):
-        self.data = "news:next"
+    def __init__(self, data="news:page:1"):
+        self.data = data
         self.message = SimpleNamespace(chat=SimpleNamespace(id=42), message_id=7)
         self.answers = []
         self.edits = []
@@ -40,8 +40,17 @@ class FakeCallbackQuery:
         self.edits.append(kwargs)
 
 
-def test_pagination_callback_reports_expiry_without_process_state(monkeypatch):
+def test_pagination_callback_refetches_requested_page_without_process_state(monkeypatch):
     bot = object.__new__(TelegramBot)
+    bot._news_items_per_page = 2
+    bot._news_fetch_max_articles = 50
+    bot.news_fetcher = SimpleNamespace(
+        fetch_news_by_topics_and_sources=lambda topics, sources, max_articles: [
+            {"title": "One", "description": "First", "url": "https://example.com/1", "source": {"name": "A"}},
+            {"title": "Two", "description": "Second", "url": "https://example.com/2", "source": {"name": "A"}},
+            {"title": "Three", "description": "Third", "url": "https://example.com/3", "source": {"name": "A"}},
+        ]
+    )
     query = FakeCallbackQuery()
     update = SimpleNamespace(
         callback_query=query,
@@ -51,11 +60,20 @@ def test_pagination_callback_reports_expiry_without_process_state(monkeypatch):
     monkeypatch.setattr(telegram_bot, "update_user_activity", lambda chat_id: None)
     monkeypatch.setattr(telegram_bot, "get_user", lambda chat_id: object())
     monkeypatch.setattr(telegram_bot, "get_user_language", lambda chat_id: "fa")
+    monkeypatch.setattr(telegram_bot, "get_enabled_sources_for_user", lambda chat_id: ["source"])
+    monkeypatch.setattr(telegram_bot, "get_enabled_topics_for_user", lambda chat_id: ["topic"])
+    bot._translate_many = lambda texts, target_lang: asyncio.sleep(0, result={})
 
     asyncio.run(bot.button_click(update, None))
 
-    assert query.answers == [("⏳ این لیست منقضی شده. دوباره /news را ارسال کنید.", False)]
-    assert query.edits == []
+    assert query.answers == [(None, False)]
+    assert "صفحه 2 از 2" in query.edits[0]["text"]
+    callbacks = [
+        button["callback_data"]
+        for row in query.edits[0]["reply_markup"].to_dict()["inline_keyboard"]
+        for button in row
+    ]
+    assert callbacks == ["news:page:0", "news:page:1"]
     assert not hasattr(bot, "_news_pagination_cache")
 
 

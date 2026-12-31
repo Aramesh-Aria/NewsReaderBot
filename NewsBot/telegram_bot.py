@@ -255,14 +255,70 @@ class TelegramBot:
 
         return text, total_pages
 
-    def _build_news_pagination_keyboard(self, lang):
+    def _build_news_pagination_keyboard(self, lang, page_index, total_pages):
         prev_text = "⬅️ Prev" if lang != 'fa' else "⬅️ قبلی"
         next_text = "Next ➡️" if lang != 'fa' else "بعدی ➡️"
         keyboard = [[
-            InlineKeyboardButton(prev_text, callback_data="news:prev"),
-            InlineKeyboardButton(next_text, callback_data="news:next"),
+            InlineKeyboardButton(
+                prev_text,
+                callback_data=f"news:page:{max(0, page_index - 1)}",
+            ),
+            InlineKeyboardButton(
+                next_text,
+                callback_data=f"news:page:{min(total_pages - 1, page_index + 1)}",
+            ),
         ]]
         return InlineKeyboardMarkup(keyboard)
+
+    async def _show_news_page_from_callback(self, query, chat_id, page_index):
+        """Re-fetch and render a page without relying on process-local state."""
+        lang = get_user_language(chat_id)
+        await query.answer()
+
+        enabled_sources = get_enabled_sources_for_user(chat_id)
+        enabled_topics = get_enabled_topics_for_user(chat_id)
+        if not enabled_topics or not enabled_sources:
+            message = (
+                "❌ First select at least one Topic and one Source, then tap News again.\n/topics and /sources"
+                if lang != 'fa'
+                else "❌ ابتدا از بخش «موضوعات» و «منابع»، موارد دلخواه را انتخاب کنید و بعد دوباره روی «دریافت خبر» بزنید.\n/topics و /sources"
+            )
+            await query.edit_message_text(text=message)
+            return
+
+        articles = self.news_fetcher.fetch_news_by_topics_and_sources(
+            enabled_topics, enabled_sources, max_articles=self._news_fetch_max_articles
+        )
+        if not articles:
+            message = (
+                "📭 No news found matching your preferences. Try adjusting your topics or sources."
+                if lang != 'fa'
+                else "📭 هیچ خبری مطابق با تنظیمات شما یافت نشد. موضوعات یا منابع خود را تنظیم کنید."
+            )
+            await query.edit_message_text(text=message)
+            return
+
+        items_per_page = self._news_items_per_page
+        total_pages = max(1, ceil(len(articles) / max(1, items_per_page)))
+        page_index = max(0, min(page_index, total_pages - 1))
+        page_text, total_pages = await self._build_news_page_text(
+            articles,
+            page_index,
+            items_per_page,
+            enabled_topics,
+            enabled_sources,
+            lang,
+        )
+        reply_markup = (
+            self._build_news_pagination_keyboard(lang, page_index, total_pages)
+            if total_pages > 1
+            else None
+        )
+        await query.edit_message_text(
+            text=page_text,
+            reply_markup=reply_markup,
+            disable_web_page_preview=lang == "fa",
+        )
 
     async def start(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /start command"""
@@ -607,10 +663,20 @@ class TelegramBot:
                 )
                 return
 
+            if data.startswith("news:page:"):
+                try:
+                    page_index = int(data.rsplit(":", 1)[1])
+                except (TypeError, ValueError):
+                    await query.answer("Invalid news page.")
+                    return
+                await self._show_news_page_from_callback(query, chat_id, page_index)
+                return
+
+            # Support buttons from deployments made before stateless page
+            # callbacks were introduced.
             if data in ("news:prev", "news:next"):
-                lang = get_user_language(chat_id)
-                expired_message = "⏳ This news list expired. Send /news again." if lang != 'fa' else "⏳ این لیست منقضی شده. دوباره /news را ارسال کنید."
-                await query.answer(expired_message, show_alert=False)
+                page_index = 0 if data == "news:prev" else 1
+                await self._show_news_page_from_callback(query, chat_id, page_index)
                 return
 
             if data == "set_lang_en":
@@ -956,7 +1022,11 @@ class TelegramBot:
                 lang,
             )
 
-            reply_markup = self._build_news_pagination_keyboard(lang) if total_pages > 1 else None
+            reply_markup = (
+                self._build_news_pagination_keyboard(lang, 0, total_pages)
+                if total_pages > 1
+                else None
+            )
 
             disable_preview = lang == "fa"
             if update:
