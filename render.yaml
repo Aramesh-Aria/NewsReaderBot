@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: newsreaderbot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: SCHEDULED_NEWS_SECRET
+        sync: false
+      - key: TRANSLATE_CONCURRENCY
+        value: "8"
+      - key: TRANSLATE_TIMEOUT_SECONDS
+        value: "4"
+      - key: PERF_LOG
+        value: "0"

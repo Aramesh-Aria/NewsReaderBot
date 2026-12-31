@@ -71,6 +71,14 @@ def _cron_headers(secret="cron-secret"):
     return {"X-Cron-Secret": secret}
 
 
+def test_health_endpoint_is_available_without_authentication(monkeypatch):
+    with _client(monkeypatch) as client:
+        response = client.get("/health")
+
+        assert response.status_code == 200
+        assert response.json() == {"ok": True}
+
+
 def test_webhook_rejects_missing_or_wrong_secret_without_processing(monkeypatch):
     with _client(monkeypatch) as client:
         payload = {

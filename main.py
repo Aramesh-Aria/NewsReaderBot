@@ -64,6 +64,12 @@ async def lifespan(application: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
+@app.get("/health")
+async def health():
+    """Return a lightweight liveness response for the hosting platform."""
+    return {"ok": True}
+
+
 def _authorized(request: Request) -> bool:
     expected = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
     provided = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")

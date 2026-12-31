@@ -17,7 +17,10 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--service-url",
-        help="Deployed HTTPS service URL; defaults to SERVICE_URL or VERCEL_URL.",
+        help=(
+            "Deployed HTTPS service URL; defaults to SERVICE_URL, "
+            "RENDER_EXTERNAL_URL, or the legacy VERCEL_URL."
+        ),
     )
     args = parser.parse_args(argv)
 

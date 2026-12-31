@@ -7,7 +7,7 @@ Canonical domain vocabulary. This file contains **no implementation details**.
 - **Webhook:** A Telegram update-delivery mode where Telegram sends an HTTPS request to a configured endpoint whenever an update occurs. The bot runs only when a request arrives.
 - **Serverless:** An execution model where code runs only in response to events/requests; no persistent process is kept alive between requests.
 - **Cloud Function:** An event-driven serverless function hosted on a cloud platform (e.g. Google Cloud Functions).
-- **Vercel Function:** A serverless HTTP function hosted on Vercel; the deployment shape used in this project's target architecture (free Hobby plan, no credit card required).
+- **Render Web Service:** A public HTTP process hosted on Render; the deployment shape used by this project on Render's Free plan.
 - **Endpoint:** A URL exposed by a web service to receive requests.
 - **Supabase:** A cloud platform providing a hosted PostgreSQL database, auth, and storage.
 - **PostgreSQL:** A relational database management system (RDBMS).

@@ -7,14 +7,14 @@ and the bot keeps those preferences in PostgreSQL.
 The production architecture is request-driven:
 
 - Telegram sends updates to the FastAPI `POST /webhook` endpoint deployed as a
-  Vercel Function on the free Hobby plan.
+  Render Free Web Service.
 - Supabase PostgreSQL stores users and preferences. Runtime traffic uses the
   shared transaction pooler; Alembic migrations run out of band.
 - GitHub Actions calls `POST /send-scheduled-news` once per day at 08:00 Tehran
   time (04:30 UTC). The workflow also supports manual dispatch.
 - Polling, `JobQueue`, and both in-memory caches are removed from the runtime.
 
-This setup is designed for the free Vercel Hobby, Supabase Free, and GitHub
+This setup is designed for Render Free, Supabase Free, and GitHub
 Actions allowances and does not require a credit card or billing account.
 
 ## Features
@@ -93,8 +93,8 @@ The complete, reproducible procedure is in
 
 1. Creating a Supabase Free project and applying migrations with a separate
    session/direct connection
-2. Deploying the FastAPI app to Vercel Hobby with Python 3.12
-3. Setting Vercel Secret environment variables
+2. Deploying the FastAPI app to Render Free with Python 3.12
+3. Setting Render environment variables
 4. Registering and verifying the Telegram webhook
 5. Setting GitHub repository secrets for the daily workflow
 6. Running the workflow manually when a scheduled run is delayed or fails
@@ -104,7 +104,7 @@ The short webhook registration command is:
 ```bash
 BOT_TOKEN="..." \
 TELEGRAM_WEBHOOK_SECRET="..." \
-python scripts/register_webhook.py --service-url https://<deployment>.vercel.app
+python scripts/register_webhook.py --service-url https://<service>.onrender.com
 ```
 
 The command calls Telegram `setWebhook` with the secret token, the `message`
@@ -113,9 +113,10 @@ checks `getWebhookInfo`.
 
 ## Free-tier operational limits
 
-- Vercel Hobby functions have a 300-second maximum duration. A scheduled
-  broadcast must finish within that limit. Exceeding included usage can pause
-  the project/team until the quota period resets.
+- Render Free Web Services sleep after 15 minutes without inbound traffic and
+  take about a minute to wake. The first Telegram request after sleep may be
+  delayed and the service can restart at any time. Render grants 750 free
+  instance hours per workspace each month; one service fits within that budget.
 - Supabase Free provides a small database, can pause after inactivity, and does
   not include automatic backups or point-in-time recovery. The daily workflow
   normally keeps the database active, but this is not a guaranteed threshold.
@@ -126,9 +127,10 @@ checks `getWebhookInfo`.
 
 ## Project layout
 
-- `main.py`: FastAPI Vercel entrypoint and HTTP endpoints
+- `main.py`: FastAPI Render entrypoint and HTTP endpoints
 - `NewsBot/`: Telegram handlers, database helpers, models, and webhook tooling
 - `scripts/register_webhook.py`: idempotent webhook registration and verification
 - `alembic/`: database migrations
 - `.github/workflows/daily-scheduled-news.yml`: daily broadcast and manual dispatch
+- `render.yaml`: Render service definition and non-secret defaults
 - `docs/operator-runbook.md`: deployment and operator procedures

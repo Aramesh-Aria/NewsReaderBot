@@ -1,13 +1,13 @@
 # Operator runbook
 
-This runbook deploys NewsReaderBot as a Vercel Function backed by a fresh
+This runbook deploys NewsReaderBot as a Render Free Web Service backed by a fresh
 Supabase PostgreSQL Free database. It assumes no credit card or billing account
 is available.
 
 ## 1. Prepare local tools
 
-Install Python 3.12, PostgreSQL client tools, Git, and the Vercel and GitHub
-CLIs if you want to use the command-line deployment path. Clone the repository,
+Install Python 3.12, PostgreSQL client tools, Git, and the GitHub CLI if you
+want to use the command-line deployment path. Clone the repository,
 then create a virtual environment:
 
 ```bash
@@ -47,16 +47,15 @@ The Supabase Free plan can pause after inactivity and does not provide
 automatic backups or point-in-time recovery. Keep those limitations in mind
 before storing data you cannot recreate.
 
-## 3. Deploy to Vercel Hobby
+## 3. Deploy to Render Free
 
-1. Create a Vercel account and a new project from this repository. Select the
-   free **Hobby** plan. No card or billing account is needed for this target.
-2. Keep the repository root as the project root. Vercel detects the top-level
-   `app` in `main.py`; `requirements.txt` supplies the Python dependencies.
-   `vercel.json` pins Python 3.12 and the 300-second maximum function duration.
-3. Add these Vercel environment variables for the Production environment. Mark
-   sensitive values as Vercel **Secret** variables when the dashboard offers
-   the type selector:
+1. In Render, choose **New > Web Service**, connect this repository, and keep
+   the repository root as the root directory. The checked-in `render.yaml`
+   contains the build command, start command, health check, and non-secret
+   defaults. Render's Free plan does not require a card.
+2. Select the **Free** instance type. The service must listen on Render's
+   `$PORT`; the configured command already uses `0.0.0.0:$PORT`.
+3. Add these environment variables in Render's Environment section:
 
    | Variable | Value/source |
    | --- | --- |
@@ -69,40 +68,27 @@ before storing data you cannot recreate.
    | `TRANSLATE_TIMEOUT_SECONDS` | Optional, normally `4` |
    | `PERF_LOG` | Optional, normally `0` |
 
-   Do not add `MIGRATION_DATABASE_URL` to Vercel unless there is a specific
-   operational reason. Migrations run from a trusted operator or CI environment
+   Do not add `MIGRATION_DATABASE_URL` to Render. Migrations run from a trusted
+   operator or CI environment
    using the separate session/direct connection.
-4. Deploy the project. With the Vercel CLI, the equivalent commands are:
-
-   ```bash
-   vercel login
-   vercel link
-   vercel env add BOT_TOKEN production
-   vercel env add API_KEY production
-   vercel env add DATABASE_URL production
-   vercel env add TELEGRAM_WEBHOOK_SECRET production
-   vercel env add SCHEDULED_NEWS_SECRET production
-   vercel --prod
-   ```
-
-   Enter each value when prompted. Add optional variables the same way if you
-   need to override their defaults.
-
-Vercel Hobby has a 300-second function limit and can pause a project/team when
-included usage is exceeded until the quota period resets. Keep the user count
-small enough for one scheduled broadcast to finish inside that limit.
+4. Deploy the service. Render will build it with `pip install -r
+   requirements.txt` and start it with Uvicorn. A Free Web Service sleeps after
+   15 minutes without inbound traffic and takes about a minute to wake. Render
+   may restart free services, so all persistent state must remain in Supabase.
+   The 750 monthly free instance hours are enough for one service running all
+   month.
 
 ## 4. Register and verify the Telegram webhook
 
 After the production deployment has a public HTTPS URL, run this from a trusted
 machine. The `BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` values must match the
-values configured in Vercel:
+values configured in Render:
 
 ```bash
 BOT_TOKEN="<bot-token>" \
-TELEGRAM_WEBHOOK_SECRET="<same-vercel-secret>" \
+TELEGRAM_WEBHOOK_SECRET="<same-render-secret>" \
 python scripts/register_webhook.py \
-  --service-url https://<deployment>.vercel.app
+  --service-url https://<service>.onrender.com
 ```
 
 The command calls `setWebhook` for `/webhook`, sends only `message` and
@@ -110,6 +96,7 @@ The command calls `setWebhook` for `/webhook`, sends only `message` and
 `getWebhookInfo`. Confirm that the printed URL is the deployed `/webhook` URL
 and that Telegram reports no recent error.
 
+The `/health` endpoint is unauthenticated and is used by Render's health check.
 The webhook endpoint rejects missing or incorrect
 `X-Telegram-Bot-Api-Secret-Token` headers. The scheduled endpoint has a separate
 `X-Cron-Secret` header and is not public without that secret.
@@ -124,8 +111,8 @@ Add these repository secrets in GitHub under **Settings > Secrets and variables
 
 | Secret | Value |
 | --- | --- |
-| `SCHEDULED_NEWS_URL` | `https://<deployment>.vercel.app/send-scheduled-news` |
-| `SCHEDULED_NEWS_SECRET` | The same value as Vercel's `SCHEDULED_NEWS_SECRET` |
+| `SCHEDULED_NEWS_URL` | `https://<service>.onrender.com/send-scheduled-news` |
+| `SCHEDULED_NEWS_SECRET` | The same value as Render's `SCHEDULED_NEWS_SECRET` |
 
 The workflow sends `POST /send-scheduled-news` with `X-Cron-Secret` and fails
 on non-2xx responses. To run it immediately or retry a missed run:
@@ -156,5 +143,5 @@ uvicorn main:app --reload
 
 For a webhook issue, run the registration command again and inspect
 `getWebhookInfo`. For a scheduled-news issue, use the workflow's manual
-dispatch and inspect the Vercel function logs. Never paste tokens or secret
+dispatch and inspect the Render service logs. Never paste tokens or secret
 values into logs, issues, or commits.

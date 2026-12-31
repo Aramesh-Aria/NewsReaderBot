@@ -131,7 +131,12 @@ def register_from_environment(
 ) -> WebhookStatus:
     """Register using environment configuration used by deployment tooling."""
 
-    configured_url = service_url or os.getenv("SERVICE_URL") or os.getenv("VERCEL_URL")
+    configured_url = (
+        service_url
+        or os.getenv("SERVICE_URL")
+        or os.getenv("RENDER_EXTERNAL_URL")
+        or os.getenv("VERCEL_URL")
+    )
     if configured_url and not urlparse(configured_url).scheme:
         configured_url = f"https://{configured_url}"
     return register_webhook(

@@ -1,4 +1,4 @@
-# Runtime dependencies for the Python 3.12 Vercel/FastAPI service.
+# Runtime dependencies for the Python 3.12 Render/FastAPI service.
 requests==2.34.2
 python-dotenv==1.2.5
 httpx==0.29.0
