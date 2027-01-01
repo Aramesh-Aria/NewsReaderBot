@@ -10,8 +10,8 @@ The production architecture is request-driven:
   Render Free Web Service.
 - Supabase PostgreSQL stores users and preferences. Runtime traffic uses the
   shared transaction pooler; Alembic migrations run out of band.
-- GitHub Actions calls `POST /send-scheduled-news` once per day at 08:00 Tehran
-  time (04:30 UTC). The workflow also supports manual dispatch.
+- GitHub Actions calls `POST /send-scheduled-news` during its daily scheduled
+  run. The workflow also supports manual dispatch.
 - Polling, `JobQueue`, and both in-memory caches are removed from the runtime.
 
 This setup is designed for Render Free, Supabase Free, and GitHub
@@ -27,7 +27,7 @@ The bot is live on Telegram: [@news_ariabot](https://t.me/news_ariabot)
 - English and Farsi user interfaces
 - Topic and source menus with inline buttons
 - On-demand `/news` with pagination
-- Daily personalized delivery at 08:00 Tehran time
+- Automatic personalized delivery during scheduled runs
 - Persistent user preferences in PostgreSQL
 - Webhook authentication and a separate scheduled-broadcast secret
 - Live Telegram bot: [@news_ariabot](https://t.me/news_ariabot)

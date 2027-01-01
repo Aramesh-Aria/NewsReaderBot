@@ -368,7 +368,7 @@ class TelegramBot:
                 "⚙️ می‌توانید موارد زیر را شخصی‌سازی کنید:\n"
                 "• موضوعات خبری (تکنولوژی، علم، سیاست و ...)\n"
                 "• منابع خبری (CNN، BBC، TechCrunch و ...)\n\n"
-                "📅 اخبار هر ۲۴ ساعت یک‌بار، ساعت ۸ صبح به وقت تهران، به صورت خودکار ارسال می‌شود.\n\n"
+                "📅 اخبار به‌صورت خودکار و در زمان اجرای سرویس زمان‌بندی ارسال می‌شوند.\n\n"
                 "برای تنظیم موضوعات، روی /topics کلیک کنید!"
             )
         else:
@@ -384,7 +384,7 @@ class TelegramBot:
                 "⚙️ You can customize:\n"
                 "• News topics (Technology, Science, Politics, etc.)\n"
                 "• News sources (CNN, BBC, TechCrunch, etc.)\n\n"
-                "📅 News will be sent automatically every 24 hours at 8:00 AM Tehran time.\n\n"
+                "📅 News will be sent automatically when the scheduled delivery runs.\n\n"
                 "Click /topics to set up your topics!"
             )
         # Handle both Update and CallbackQuery
